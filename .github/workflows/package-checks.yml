@@ -1,0 +1,50 @@
+name: Package checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-checks:
+    name: Flutter ${{ matrix.flutter }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A verified older SDK, not the currently broken declared 2.0.0 floor.
+          - flutter: 3.24.0
+            version: '3.24.0'
+          - flutter: stable
+            version: ''
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.version }}
+          cache: false
+      - name: Log Flutter and Dart versions
+        run: |
+          flutter --version
+          dart --version
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze package and tests
+        # Current stable reports deprecated Material/Cupertino imports as infos.
+        # Keep warnings and errors fatal while displaying those diagnostics.
+        run: |
+          dart analyze lib
+          dart analyze test
+      - name: Run package tests
+        run: flutter test --no-pub
